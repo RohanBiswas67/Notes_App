@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { IconBook, IconSearch } from "@/components/Icons";
@@ -13,7 +13,7 @@ interface Result {
   tags?: string[];
 }
 
-export default function SearchPage() {
+function SearchContent() {
   const searchParams = useSearchParams();
   const initialQ = searchParams.get("q") ?? searchParams.get("tag") ?? "";
 
@@ -71,7 +71,6 @@ export default function SearchPage() {
         {loading && (
           <div style={{ textAlign: "center", padding: "32px", color: "var(--ink-soft)", fontSize: "0.9rem" }}>Searching...</div>
         )}
-
 
         {!loading && searched && results.length === 0 && (
           <div style={{ textAlign: "center", padding: "32px", background: "var(--panel)", borderRadius: "var(--radius-lg)", border: "1px solid var(--line)", color: "var(--ink-soft)" }}>
@@ -144,3 +143,16 @@ export default function SearchPage() {
     </div>
   );
 }
+
+export default function SearchPage() {
+  return (
+    <Suspense fallback={
+      <div style={{ minHeight: "100vh", background: "var(--paper)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ink-soft)" }}>
+        Loading search...
+      </div>
+    }>
+      <SearchContent />
+    </Suspense>
+  );
+}
+
