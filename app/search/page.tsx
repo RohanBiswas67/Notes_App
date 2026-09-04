@@ -1,0 +1,146 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { IconBook, IconSearch } from "@/components/Icons";
+
+interface Result {
+  id: string; title: string; slug: string;
+  subject: string; subjectSlug: string;
+  chapter: string; chapterSlug: string;
+  excerpt: string;
+  tags?: string[];
+}
+
+export default function SearchPage() {
+  const searchParams = useSearchParams();
+  const initialQ = searchParams.get("q") ?? searchParams.get("tag") ?? "";
+
+  const [query, setQuery]       = useState(initialQ);
+  const [results, setResults]   = useState<Result[]>([]);
+  const [loading, setLoading]   = useState(false);
+  const [searched, setSearched] = useState(false);
+
+  useEffect(() => {
+    if (!query.trim()) { setResults([]); setSearched(false); return; }
+    const t = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res  = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        setResults(data);
+        setSearched(true);
+      } finally {
+        setLoading(false);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "var(--paper)" }}>
+      {/* Top strip */}
+      <div style={{ background: "var(--ink)", padding: "12px 36px", display: "flex", alignItems: "center", gap: "16px" }}>
+        <Link href="/" style={{ color: "#8b93a8", textDecoration: "none", fontSize: "0.82rem" }}>Back</Link>
+        <span style={{ color: "#fff", fontWeight: 700, fontSize: "0.95rem", display: "flex", alignItems: "center", gap: "8px" }}>
+          <IconBook size={18} color="var(--gold)" /> Notes Studio
+        </span>
+      </div>
+
+      {/* Search container */}
+      <div style={{ maxWidth: "600px", margin: "0 auto", padding: "48px 24px" }}>
+        <h1 style={{ fontSize: "1.5rem", fontWeight: 700, margin: "0 0 6px" }}>Search</h1>
+        <p style={{ color: "var(--ink-soft)", margin: "0 0 28px", fontSize: "0.88rem" }}>Search across all published notes and tags</p>
+
+        {/* Input */}
+        <div className="search-bar-wrap" style={{ marginBottom: "30px" }}>
+          <IconSearch size={16} />
+          <input
+            id="search-input"
+            className="search-input"
+            type="search"
+            autoFocus
+            placeholder="Search by title, content, or #tag..."
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+          />
+        </div>
+
+        {/* States */}
+        {loading && (
+          <div style={{ textAlign: "center", padding: "32px", color: "var(--ink-soft)", fontSize: "0.9rem" }}>Searching...</div>
+        )}
+
+
+        {!loading && searched && results.length === 0 && (
+          <div style={{ textAlign: "center", padding: "32px", background: "var(--panel)", borderRadius: "var(--radius-lg)", border: "1px solid var(--line)", color: "var(--ink-soft)" }}>
+            No results for <strong>&quot;{query}&quot;</strong>
+          </div>
+        )}
+
+        {results.length > 0 && (
+          <div>
+            <div style={{ fontSize: "0.78rem", color: "var(--ink-soft)", marginBottom: "12px" }}>
+              {results.length} result{results.length !== 1 ? "s" : ""}
+            </div>
+            {results.map(r => (
+              <Link
+                key={r.id}
+                href={`/${r.subjectSlug}/${r.chapterSlug}/${r.slug}`}
+                style={{ textDecoration: "none", display: "block" }}
+              >
+                <div className="result-row">
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <span style={{
+                      fontSize: "0.65rem", color: "var(--ink-soft)",
+                      background: "#eef0f2", padding: "2px 8px", borderRadius: "10px",
+                      fontWeight: 500,
+                    }}>
+                      {r.subject} / {r.chapter}
+                    </span>
+                    {r.tags && r.tags.map(t => (
+                      <span key={t} className="badge" style={{ background: "var(--gold-soft)", color: "var(--gold)", border: "1px solid rgba(169,130,47,0.25)" }}>
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                  <div style={{ fontSize: "0.96rem", fontWeight: 600, color: "var(--ink)", marginBottom: "5px" }}>
+                    {r.title}
+                  </div>
+                  {r.excerpt && (
+                    <div style={{
+                      fontSize: "0.82rem", color: "var(--ink-soft)", lineHeight: 1.55,
+                      overflow: "hidden", display: "-webkit-box",
+                      WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
+                    }}>
+                      {r.excerpt.replace(/[#*`$>]/g, "").slice(0, 180)}
+                    </div>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {!query && (
+          <div style={{ textAlign: "center", padding: "52px 0", color: "var(--ink-soft)" }}>
+            <div style={{ display: "inline-block", marginBottom: "14px" }}><IconSearch size={36} color="var(--gold)" /></div>
+            <p style={{ margin: 0, fontSize: "0.9rem" }}>Type to search across titles, notes, and tags</p>
+          </div>
+        )}
+      </div>
+
+      <style>{`
+        .result-row {
+          border-bottom: 1px solid var(--line);
+          padding: 16px 0;
+          transition: padding-left 0.15s;
+          cursor: pointer;
+        }
+        .result-row:hover { padding-left: 6px; }
+        .result-row:last-child { border-bottom: none; }
+      `}</style>
+    </div>
+  );
+}

@@ -1,0 +1,44 @@
+import type { Metadata } from "next";
+import "katex/dist/katex.min.css";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: {
+    template: "%s | Notes Studio",
+    default: "Notes Studio",
+  },
+  description: "A personal knowledge and exam-prep publishing platform.",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+        {/* KaTeX CSS for math rendering */}
+        <link
+          rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css"
+          crossOrigin="anonymous"
+        />
+        {/* KaTeX JS for client-side auto-render in the editor preview */}
+        <script
+          src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"
+          crossOrigin="anonymous"
+          defer
+        />
+        <script
+          src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+          crossOrigin="anonymous"
+          defer
+        />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}
