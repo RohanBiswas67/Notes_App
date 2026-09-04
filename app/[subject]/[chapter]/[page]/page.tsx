@@ -8,6 +8,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { renderMarkdown } from "@/lib/render";
 
 
+export const dynamic = "force-dynamic";
+
 interface Props { params: { subject: string; chapter: string; page: string }; }
 
 async function getData(subjectSlug: string, chapterSlug: string, pageSlug: string) {

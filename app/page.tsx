@@ -4,6 +4,8 @@ import ReaderSidebar from "@/components/ReaderSidebar";
 import { IconBook, IconSearch, IconLock } from "@/components/Icons";
 import ThemeToggle from "@/components/ThemeToggle";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Notes Studio",
   description: "Browse subjects, chapters, and published notes.",
