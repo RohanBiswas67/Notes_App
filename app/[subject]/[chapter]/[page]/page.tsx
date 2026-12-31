@@ -55,7 +55,31 @@ async function getData(subjectSlug: string, chapterSlug: string, pageSlug: strin
     },
   });
 
-  return { page, prev, next, subjects };
+  // Backlinks: published pages that link to this page.
+  const incoming = await prisma.pageReference.findMany({
+    where: {
+      targetPageId: page.id,
+      sourcePage: { status: "published" },
+    },
+    include: {
+      sourcePage: {
+        select: { id: true, title: true, slug: true },
+        include: {
+          chapter: {
+            select: { slug: true, name: true },
+            include: { subject: { select: { slug: true, name: true } } },
+          },
+        },
+      },
+    },
+  });
+
+  // Deduplicate by source page (a page may reference this one more than once).
+  const backlinks = Array.from(
+    new Map(incoming.map((r) => [r.sourcePageId, r])).values(),
+  );
+
+  return { page, prev, next, subjects, backlinks };
 }
 
 export async function generateMetadata({ params }: Props) {
@@ -71,7 +95,7 @@ export default async function ReaderPage({ params }: Props) {
   const data = await getData(params.subject, params.chapter, params.page);
   if (!data) notFound();
 
-  const { page, prev, next, subjects } = data;
+  const { page, prev, next, subjects, backlinks = [] } = data;
   const revision = page.revisions[0];
   let contentHtml = revision?.contentHtml ?? "";
   if (!contentHtml && revision?.contentMd) {
@@ -157,6 +181,34 @@ export default async function ReaderPage({ params }: Props) {
               ) : (
                 <div className="prose">
                   <p style={{ color: "var(--ink-soft)" }}>No published content yet.</p>
+                </div>
+              )}
+
+              {/* Referenced by (backlinks) */}
+              {backlinks.length > 0 && (
+                <div style={{
+                  marginBottom: "24px", paddingTop: "16px", borderTop: "1px solid var(--line)",
+                  fontSize: "0.82rem",
+                }}>
+                  <div style={{ fontWeight: 600, marginBottom: "8px", color: "var(--ink)" }}>
+                    Referenced by
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    {backlinks.map((b) => (
+                      <Link
+                        key={b.sourcePage.id}
+                        href={`/${b.sourcePage.chapter.subject.slug}/${b.sourcePage.chapter.slug}/${b.sourcePage.slug}`}
+                        style={{
+                          color: "var(--gold)", textDecoration: "none",
+                          border: "1px solid var(--gold-soft)",
+                          padding: "2px 8px", borderRadius: "999px",
+                          background: "var(--gold-soft)",
+                        }}
+                      >
+                        {b.sourcePage.title}
+                      </Link>
+                    ))}
+                  </div>
                 </div>
               )}
 

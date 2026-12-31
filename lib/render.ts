@@ -93,8 +93,120 @@ function preprocessLatex(md: string) {
   return processed;
 }
 
+export interface ParsedPageRef {
+  targetPath: string;
+  anchor: string | null;
+  label: string | null;
+}
+
+const internalLinkRegex = /\[\[([^\]]+)\]\]/g;
+const fenceRegex = /^( {0,3})(`{3}|~{3})([\s\S]*?)\2[ \t]*$/gm;
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[c] ?? c));
+}
+
+function escapeAttr(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[c] ?? c));
+}
+
+function buildRefLink(inner: string): string {
+  let target = inner.trim();
+  let label: string | null = null;
+
+  const pipe = target.indexOf("|");
+  if (pipe !== -1) {
+    label = target.slice(pipe + 1).trim() || null;
+    target = target.slice(0, pipe).trim();
+  }
+
+  let anchor: string | null = null;
+  const hash = target.indexOf("#");
+  if (hash !== -1) {
+    anchor = target.slice(hash + 1).trim() || null;
+    target = target.slice(0, hash).trim();
+  }
+
+  target = target.toLowerCase();
+  anchor = anchor ? anchor.toLowerCase() : null;
+
+  const href = "/" + target + (anchor ? "#" + anchor : "");
+  const text = label ?? target;
+  return `<a href="${escapeAttr(href)}">${escapeHtml(text)}</a>`;
+}
+
+/** Extract `[[...]]` page references from markdown (deduped, normalized). */
+export function extractPageReferences(md: string): ParsedPageRef[] {
+  const refs: ParsedPageRef[] = [];
+  const seen = new Set<string>();
+  let match: RegExpExecArray | null;
+  internalLinkRegex.lastIndex = 0;
+  while ((match = internalLinkRegex.exec(md)) !== null) {
+    let inner = match[1].trim();
+    let label: string | null = null;
+    const pipe = inner.indexOf("|");
+    if (pipe !== -1) {
+      label = inner.slice(pipe + 1).trim() || null;
+      inner = inner.slice(0, pipe).trim();
+    }
+    let anchor: string | null = null;
+    const hash = inner.indexOf("#");
+    if (hash !== -1) {
+      anchor = inner.slice(hash + 1).trim() || null;
+      inner = inner.slice(0, hash).trim();
+    }
+    const targetPath = inner.toLowerCase();
+    anchor = anchor ? anchor.toLowerCase() : null;
+    const key = targetPath + "|" + (anchor ?? "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    refs.push({ targetPath, anchor, label });
+  }
+  return refs;
+}
+
+/**
+ * Rewrite `[[...]]` references into internal `<a>` tags.
+ * Skips fenced code blocks (``` / ~~~) and inline code spans so examples stay literal.
+ */
+function preprocessPageReferences(md: string): string {
+  let result = "";
+  let lastIndex = 0;
+  const fenceIter = md.matchAll(fenceRegex);
+  let fenceMatch = fenceIter.next();
+  while (!fenceMatch.done) {
+    const m = fenceMatch.value;
+    result += md.slice(lastIndex, m.index);
+    result += m[0];
+    lastIndex = m.index + m[0].length;
+    fenceMatch = fenceIter.next();
+  }
+  result += md.slice(lastIndex);
+
+  return result.replace(
+    /(`[^`]*`)|(\[\[([^\]]+)\]\])/g,
+    (match, inlineCode, _fullRef, inner) => {
+      if (inlineCode) return inlineCode;
+      return buildRefLink(inner.trim());
+    },
+  );
+}
+
 export async function renderMarkdown(md: string): Promise<string> {
-  const preprocessed = preprocessLatex(md);
+  let processed = preprocessLatex(md);
+  processed = preprocessPageReferences(processed);
   
   const result = await unified()
     .use(remarkParse)
@@ -105,7 +217,7 @@ export async function renderMarkdown(md: string): Promise<string> {
     .use(rehypeKatex as any, { throwOnError: false, strict: false })
     .use(rehypeSanitize, schema as Parameters<typeof rehypeSanitize>[0])
     .use(rehypeStringify as any)
-    .process(preprocessed);
+    .process(processed);
 
   return String(result);
 }

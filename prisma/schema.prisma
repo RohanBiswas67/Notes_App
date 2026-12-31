@@ -91,8 +91,25 @@ model Page {
   chapter           Chapter        @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   revisions         PageRevision[]
   tags              Tag[]
+  outgoingRefs      PageReference[] @relation("SourcePageRefs")
+  incomingRefs      PageReference[] @relation("TargetPageRefs")
 
   @@unique([chapterId, slug])
+}
+
+model PageReference {
+  id          String   @id @default(cuid())
+  sourcePageId String
+  targetPageId String?
+  targetPath  String
+  anchor      String?
+  label       String?
+  sourcePage  Page     @relation("SourcePageRefs", fields: [sourcePageId], references: [id], onDelete: Cascade)
+  targetPage  Page?    @relation("TargetPageRefs", fields: [targetPageId], references: [id], onDelete: SetNull)
+
+  @@index([sourcePageId])
+  @@index([targetPageId])
+  @@index([targetPath])
 }
 
 model Tag {

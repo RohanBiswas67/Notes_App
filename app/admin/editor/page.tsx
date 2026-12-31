@@ -44,6 +44,8 @@ export default function AdminEditorPage() {
   const [modal, setModal]       = useState<{ type: string; data?: Record<string, string> } | null>(null);
   const [modalInput, setModalInput] = useState("");
   const [imageModal, setImageModal] = useState<{ url: string; caption: string; width: string } | null>(null);
+  const [refPicker, setRefPicker]   = useState<boolean>(false);
+  const [refQuery, setRefQuery]     = useState("");
   const [tags, setTags]             = useState<string[]>([]);
 
   const saveTimer   = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -191,11 +193,35 @@ export default function AdminEditorPage() {
     setTimeout(() => { ta.focus(); ta.selectionStart = ta.selectionEnd = s + prefix.length; }, 0);
   }
 
+  function insertAtCursor(text: string) {
+    const ta = textareaRef.current; if (!ta) return;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const nv = ta.value.slice(0, s) + text + ta.value.slice(e);
+    setContent(nv);
+    setTimeout(() => { ta.focus(); ta.selectionStart = s + text.length; ta.selectionEnd = s + text.length; }, 0);
+  }
+
   /* ─── Derived ─── */
   const currentPageObj = activePage
     ? subjects.flatMap(s => s.chapters.flatMap(c => c.pages)).find(p => p.id === activePage.id)
     : null;
   const isPublished = currentPageObj?.status === "published";
+
+  /* ── Reference picker: full page tree filtered by search ── */
+  const allPages = subjects.flatMap((subj) =>
+    subj.chapters.flatMap((chap) =>
+      chap.pages.map((pg) => ({
+        ...pg,
+        subjectSlug: subj.slug,
+        subjectName: subj.name,
+        chapterSlug: chap.slug,
+        chapterName: chap.name,
+      }))
+    )
+  );
+  const filteredPages = refQuery
+    ? allPages.filter((p) => p.title.toLowerCase().includes(refQuery.toLowerCase()))
+    : allPages.slice(0, 100);
 
   /* ═══════════ Render ═══════════ */
   return (
@@ -395,6 +421,7 @@ export default function AdminEditorPage() {
             <button className="tbtn" onClick={() => wrapSel("$", "$")}>Inline math</button>
             <button className="tbtn" onClick={() => insertLine("$$  $$")}>Block math</button>
             <button className="tbtn" onClick={() => wrapSel("[", "](https://)")}>Link</button>
+            <button className="tbtn" onClick={() => setRefPicker(true)}>[[Ref]]</button>
             
             {/* New Advanced Buttons */}
             <button className="tbtn" onClick={() => setImageModal({ url: "", caption: "", width: "100%" })} style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
@@ -442,7 +469,8 @@ export default function AdminEditorPage() {
                 <code>[text](url)</code> - link<br />
                 <code>![alt](url)</code> - image<br />
                 <code>$x^2$</code> - inline math<br />
-                <code>$$ \int_0^1 x\,dx $$</code> - block math
+                <code>$$ \int_0^1 x\,dx $$</code> - block math<br />
+                <code>[[subject/chapter/page|Label]]</code> - internal link
               </div>
             </div>
 
@@ -536,6 +564,53 @@ export default function AdminEditorPage() {
               }} style={{ background: "var(--ink)", color: "#fff", border: "1px solid var(--ink)" }}>
                 Insert
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══ REFERENCE PICKER ══ */}
+      {activePage && refPicker && (
+        <div className="modal-overlay" onClick={() => setRefPicker(false)}>
+          <div className="modal-box" onClick={e => e.stopPropagation()}>
+            <h2 style={{ margin: "0 0 12px", fontSize: "1.05rem", fontWeight: 700 }}>Add Reference</h2>
+            <input
+              autoFocus
+              className="modal-input"
+              type="text"
+              value={refQuery}
+              onChange={e => setRefQuery(e.target.value)}
+              placeholder="Search page title..."
+              style={{ marginBottom: "12px", width: "100%" }}
+            />
+            <div style={{ maxHeight: "300px", overflowY: "auto", border: "1px solid var(--line)", borderRadius: "6px" }}>
+              {filteredPages.length === 0 ? (
+                <div style={{ padding: "10px", color: "var(--ink-soft)" }}>No matching pages</div>
+              ) : (
+                filteredPages.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => {
+                      insertAtCursor(`[[${p.subjectSlug}/${p.chapterSlug}/${p.slug}|${p.title}]]`);
+                      setRefPicker(false);
+                      setRefQuery("");
+                    }}
+                    style={{
+                      display: "block", width: "100%", textAlign: "left", padding: "8px 12px",
+                      background: "none", border: "none", borderBottom: "1px solid var(--line)",
+                      color: "var(--ink)", cursor: "pointer", fontSize: "0.85rem",
+                    }}
+                  >
+                    <div style={{ fontWeight: 600 }}>{p.title}</div>
+                    <div style={{ fontSize: "0.75rem", color: "var(--ink-soft)" }}>
+                      {p.subjectName} / {p.chapterName}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+            <div style={{ marginTop: "12px", display: "flex", justifyContent: "flex-end" }}>
+              <button className="tbtn" onClick={() => setRefPicker(false)}>Cancel</button>
             </div>
           </div>
         </div>
