@@ -8,7 +8,7 @@ import { IconBook, IconSearch } from "@/components/Icons";
 interface Result {
   id: string; title: string; slug: string;
   subject: string; subjectSlug: string;
-  chapter: string; chapterSlug: string;
+  topicSlug: string;
   excerpt: string;
   tags?: string[];
 }
@@ -86,7 +86,7 @@ function SearchContent() {
             {results.map(r => (
               <Link
                 key={r.id}
-                href={`/${r.subjectSlug}/${r.chapterSlug}/${r.slug}`}
+                href={`/${r.subjectSlug}/${r.topicSlug}`}
                 style={{ textDecoration: "none", display: "block" }}
               >
                 <div className="result-row">
@@ -96,7 +96,7 @@ function SearchContent() {
                       background: "#eef0f2", padding: "2px 8px", borderRadius: "10px",
                       fontWeight: 500,
                     }}>
-                      {r.subject} / {r.chapter}
+                      {r.subject}
                     </span>
                     {r.tags && r.tags.map(t => (
                       <span key={t} className="badge" style={{ background: "var(--gold-soft)", color: "var(--gold)", border: "1px solid rgba(169,130,47,0.25)" }}>
@@ -155,4 +155,3 @@ export default function SearchPage() {
     </Suspense>
   );
 }
-

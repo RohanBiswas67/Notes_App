@@ -16,7 +16,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const page = await prisma.page.findUnique({
     where: { id: params.id },
     include: {
-      chapter: { include: { subject: true } },
+      subject: true,
       revisions: {
         orderBy: { createdAt: "desc" },
         take: 1,

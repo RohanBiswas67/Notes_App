@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("Seeding database...");
 
-  // Clear leftover sample/econ records from previously seeded databases so
+  // Clear leftover sample records from previously seeded databases so
   // re-running the seed leaves a subject-agnostic app.
   await prisma.subject.deleteMany({ where: { slug: "microeconomics" } });
 

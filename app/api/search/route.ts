@@ -26,9 +26,7 @@ export async function GET(req: NextRequest) {
       ],
     },
     include: {
-      chapter: {
-        include: { subject: true },
-      },
+      subject: true,
       revisions: {
         orderBy: { createdAt: "desc" },
         take: 1,
@@ -43,10 +41,9 @@ export async function GET(req: NextRequest) {
     id: page.id,
     title: page.title,
     slug: page.slug,
-    subject: page.chapter.subject.name,
-    subjectSlug: page.chapter.subject.slug,
-    chapter: page.chapter.name,
-    chapterSlug: page.chapter.slug,
+    subject: page.subject.name,
+    subjectSlug: page.subject.slug,
+    topicSlug: page.slug,
     excerpt: page.revisions[0]?.contentMd?.slice(0, 200) ?? "",
     tags: page.tags?.map((t: { name: string }) => t.name) ?? [],
   }));

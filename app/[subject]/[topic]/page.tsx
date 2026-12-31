@@ -10,17 +10,17 @@ import { renderMarkdown } from "@/lib/render";
 
 export const dynamic = "force-dynamic";
 
-interface Props { params: { subject: string; chapter: string; page: string }; }
+interface Props { params: { subject: string; topic: string }; }
 
-async function getData(subjectSlug: string, chapterSlug: string, pageSlug: string) {
+async function getData(subjectSlug: string, topicSlug: string) {
   const page = await prisma.page.findFirst({
     where: {
-      slug: pageSlug,
+      slug: topicSlug,
       status: "published",
-      chapter: { slug: chapterSlug, subject: { slug: subjectSlug } },
+      subject: { slug: subjectSlug },
     },
     include: {
-      chapter: { include: { subject: true } },
+      subject: true,
       revisions: {
         orderBy: { createdAt: "desc" },
         take: 1,
@@ -31,7 +31,7 @@ async function getData(subjectSlug: string, chapterSlug: string, pageSlug: strin
   if (!page) return null;
 
   const siblings = await prisma.page.findMany({
-    where: { chapterId: page.chapterId, status: "published" },
+    where: { subjectId: page.subjectId, status: "published" },
     orderBy: { sortOrder: "asc" },
     select: { id: true, slug: true, title: true },
   });
@@ -42,15 +42,10 @@ async function getData(subjectSlug: string, chapterSlug: string, pageSlug: strin
   const subjects = await prisma.subject.findMany({
     orderBy: { sortOrder: "asc" },
     include: {
-      chapters: {
+      topics: {
         orderBy: { sortOrder: "asc" },
-        include: {
-          pages: {
-            where: { status: "published" },
-            orderBy: { sortOrder: "asc" },
-            select: { id: true, title: true, slug: true, status: true, sortOrder: true },
-          },
-        },
+        where: { status: "published" },
+        select: { id: true, title: true, slug: true, status: true, sortOrder: true },
       },
     },
   });
@@ -65,10 +60,7 @@ async function getData(subjectSlug: string, chapterSlug: string, pageSlug: strin
       sourcePage: {
         select: { id: true, title: true, slug: true },
         include: {
-          chapter: {
-            select: { slug: true, name: true },
-            include: { subject: { select: { slug: true, name: true } } },
-          },
+          subject: { select: { slug: true, name: true } },
         },
       },
     },
@@ -83,16 +75,16 @@ async function getData(subjectSlug: string, chapterSlug: string, pageSlug: strin
 }
 
 export async function generateMetadata({ params }: Props) {
-  const data = await getData(params.subject, params.chapter, params.page);
+  const data = await getData(params.subject, params.topic);
   if (!data) return { title: "Not Found" };
   return {
-    title: `${data.page.title} | ${data.page.chapter.subject.name}`,
+    title: `${data.page.title} | ${data.page.subject.name}`,
     description: data.page.revisions[0]?.contentMd?.replace(/[#*$`]/g, "").slice(0, 160),
   };
 }
 
 export default async function ReaderPage({ params }: Props) {
-  const data = await getData(params.subject, params.chapter, params.page);
+  const data = await getData(params.subject, params.topic);
   if (!data) notFound();
 
   const { page, prev, next, subjects, backlinks = [] } = data;
@@ -101,8 +93,6 @@ export default async function ReaderPage({ params }: Props) {
   if (!contentHtml && revision?.contentMd) {
     contentHtml = await renderMarkdown(revision.contentMd);
   }
-  const chapterUrl = `/${page.chapter.subject.slug}/${page.chapter.slug}`;
-
 
   return (
     <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
@@ -115,12 +105,11 @@ export default async function ReaderPage({ params }: Props) {
               <span>Notes Studio</span>
             </Link>
           </div>
-          <div className="sub">{page.chapter.subject.name}</div>
+          <div className="sub">{page.subject.name}</div>
         </div>
         <ReaderSidebar
           subjects={subjects}
-          activeSubjectSlug={page.chapter.subject.slug}
-          activeChapterSlug={page.chapter.slug}
+          activeSubjectSlug={page.subject.slug}
         />
         <div style={{ padding: "10px 12px 16px", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
           <Link href="/search" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.78rem", color: "#8b93a8", textDecoration: "none", padding: "6px 10px", borderRadius: "6px" }}>
@@ -135,8 +124,6 @@ export default async function ReaderPage({ params }: Props) {
         <div className="topbar">
           <nav className="crumb">
             <Link href="/" style={{ color: "var(--gold)", textDecoration: "none" }}>Home</Link>
-            <span style={{ margin: "0 5px", opacity: 0.5 }}>/</span>
-            <Link href={chapterUrl} style={{ color: "var(--gold)", textDecoration: "none" }}>{page.chapter.name}</Link>
             <span style={{ margin: "0 5px", opacity: 0.5 }}>/</span>
             <span>{page.title}</span>
           </nav>
@@ -156,11 +143,9 @@ export default async function ReaderPage({ params }: Props) {
             <article style={{ maxWidth: "680px", width: "100%", margin: "0 auto", padding: "32px 40px 80px" }}>
               {/* Breadcrumb & Tags */}
               <div style={{ fontSize: "0.72rem", color: "var(--ink-soft)", marginBottom: "16px", display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
-                <Link href={`/${page.chapter.subject.slug}`} style={{ color: "var(--gold)", textDecoration: "none" }}>
-                  {page.chapter.subject.name}
+                <Link href={`/${page.subject.slug}`} style={{ color: "var(--gold)", textDecoration: "none" }}>
+                  {page.subject.name}
                 </Link>
-                <span>/</span>
-                <span>{page.chapter.name}</span>
 
                 {page.tags && page.tags.length > 0 && (
                   <div style={{ marginLeft: "auto", display: "flex", gap: "5px", flexWrap: "wrap" }}>
@@ -175,15 +160,6 @@ export default async function ReaderPage({ params }: Props) {
                 )}
               </div>
 
-              {/* Rendered content */}
-              {contentHtml ? (
-                <div className="prose" dangerouslySetInnerHTML={{ __html: contentHtml }} />
-              ) : (
-                <div className="prose">
-                  <p style={{ color: "var(--ink-soft)" }}>No published content yet.</p>
-                </div>
-              )}
-
               {/* Referenced by (backlinks) */}
               {backlinks.length > 0 && (
                 <div style={{
@@ -197,7 +173,7 @@ export default async function ReaderPage({ params }: Props) {
                     {backlinks.map((b) => (
                       <Link
                         key={b.sourcePage.id}
-                        href={`/${b.sourcePage.chapter.subject.slug}/${b.sourcePage.chapter.slug}/${b.sourcePage.slug}`}
+                        href={`/${b.sourcePage.subject.slug}/${b.sourcePage.slug}`}
                         style={{
                           color: "var(--gold)", textDecoration: "none",
                           border: "1px solid var(--gold-soft)",
@@ -212,19 +188,28 @@ export default async function ReaderPage({ params }: Props) {
                 </div>
               )}
 
+              {/* Rendered content */}
+              {contentHtml ? (
+                <div className="prose" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+              ) : (
+                <div className="prose">
+                  <p style={{ color: "var(--ink-soft)" }}>No published content yet.</p>
+                </div>
+              )}
+
               {/* Prev / Next */}
               <div style={{
                 display: "flex", justifyContent: "space-between", marginTop: "44px",
                 paddingTop: "20px", borderTop: "1px solid var(--line)",
               }}>
                 {prev ? (
-                  <Link href={`/${page.chapter.subject.slug}/${page.chapter.slug}/${prev.slug}`}
+                  <Link href={`/${page.subject.slug}/${prev.slug}`}
                     style={{ fontSize: "0.82rem", color: "var(--gold)", textDecoration: "none", display: "flex", alignItems: "center", gap: "5px" }}>
                     ← {prev.title}
                   </Link>
                 ) : <span />}
                 {next ? (
-                  <Link href={`/${page.chapter.subject.slug}/${page.chapter.slug}/${next.slug}`}
+                  <Link href={`/${page.subject.slug}/${next.slug}`}
                     style={{ fontSize: "0.82rem", color: "var(--gold)", textDecoration: "none", display: "flex", alignItems: "center", gap: "5px" }}>
                     {next.title} →
                   </Link>

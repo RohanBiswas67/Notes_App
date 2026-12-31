@@ -6,9 +6,8 @@ import Link from "next/link";
 import MarkdownPreview from "@/components/MarkdownPreview";
 
 /* ═══════════ Types ═══════════ */
-interface Page    { id: string; title: string; slug: string; status: string; sortOrder: number; }
-interface Chapter { id: string; name: string; slug: string; pages: Page[]; subjectId: string; }
-interface Subject { id: string; name: string; slug: string; chapters: Chapter[]; }
+interface Page    { id: string; title: string; slug: string; status: string; sortOrder: number; subjectId: string; }
+interface Subject { id: string; name: string; slug: string; topics: Page[]; }
 
 type SaveState = "saved" | "saving" | "error" | "idle";
 type ViewMode  = "edit" | "split" | "preview";
@@ -20,7 +19,6 @@ import { IconBook, IconImage, IconTable, IconList, IconCode } from "@/components
 import ThemeToggle from "@/components/ThemeToggle";
 
 
-
 export default function AdminEditorPage() {
   /* ── Tree ── */
   const [subjects, setSubjects]     = useState<Subject[]>([]);
@@ -29,8 +27,8 @@ export default function AdminEditorPage() {
 
   /* ── Active page ── */
   const [activePage, setActivePage] = useState<{
-    id: string; title: string; chapterId: string;
-    subjectSlug: string; chapterSlug: string;
+    id: string; title: string; subjectId: string;
+    subjectSlug: string;
   } | null>(null);
   const [content, setContent]   = useState("");
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -67,16 +65,16 @@ export default function AdminEditorPage() {
 
   useEffect(() => { loadTree(); }, [loadTree]);
 
-  /* ─── Select page ─── */
+  /* ─── Select page ── */
   async function selectPage(
-    pageId: string, title: string, chapterId: string,
-    subject: Subject, chap: Chapter,
+    pageId: string, title: string, subjectId: string,
+    subject: Subject,
   ) {
     const res = await fetch(`/api/pages/${pageId}`);
     if (!res.ok) return;
     const data = await res.json();
     const md   = data.revisions?.[0]?.contentMd ?? `# ${title}\n\nStart writing here...`;
-    setActivePage({ id: pageId, title, chapterId, subjectSlug: subject.slug, chapterSlug: chap.slug });
+    setActivePage({ id: pageId, title, subjectId, subjectSlug: subject.slug });
     setContent(md);
     setTags(data.tags?.map((t: { name: string }) => t.name) ?? []);
     setSaveState("saved");
@@ -139,23 +137,17 @@ export default function AdminEditorPage() {
     const H = { "Content-Type": "application/json" };
     if (modal.type === "add-subject") {
       await fetch("/api/subjects", { method: "POST", headers: H, body: JSON.stringify({ name }) });
-    } else if (modal.type === "add-chapter" && modal.data?.subjectId) {
-      await fetch("/api/chapters", { method: "POST", headers: H, body: JSON.stringify({ name, subjectId: modal.data.subjectId }) });
-    } else if (modal.type === "add-page" && modal.data?.chapterId) {
-      const res = await fetch("/api/pages", { method: "POST", headers: H, body: JSON.stringify({ title: name, chapterId: modal.data.chapterId }) });
+    } else if (modal.type === "add-page" && modal.data?.subjectId) {
+      const res = await fetch("/api/pages", { method: "POST", headers: H, body: JSON.stringify({ title: name, subjectId: modal.data.subjectId }) });
       if (res.ok) {
         const page = await res.json();
         await loadTree();
         for (const s of subjects) {
-          for (const c of s.chapters) {
-            if (c.id === modal.data.chapterId) { await selectPage(page.id, page.title, c.id, s, c); break; }
-          }
+          if (s.id === modal.data.subjectId) { await selectPage(page.id, page.title, s.id, s); break; }
         }
       }
     } else if (modal.type === "rename-subject" && modal.data?.id) {
       await fetch(`/api/subjects/${modal.data.id}`, { method: "PATCH", headers: H, body: JSON.stringify({ name }) });
-    } else if (modal.type === "rename-chapter" && modal.data?.id) {
-      await fetch(`/api/chapters/${modal.data.id}`, { method: "PATCH", headers: H, body: JSON.stringify({ name }) });
     } else if (modal.type === "rename-page" && modal.data?.id) {
       await fetch(`/api/pages/${modal.data.id}`, { method: "PATCH", headers: H, body: JSON.stringify({ title: name }) });
     }
@@ -164,10 +156,9 @@ export default function AdminEditorPage() {
   }
 
   async function deleteNode(kind: string, id: string) {
-    const label = kind === "subject" ? "subject (and all its chapters + pages)" : kind === "chapter" ? "chapter (and all its pages)" : "page";
+    const label = kind === "subject" ? "subject (and all its pages)" : "page";
     if (!confirm(`Delete this ${label}? Cannot be undone.`)) return;
     if (kind === "subject")  await fetch(`/api/subjects/${id}`, { method: "DELETE" });
-    if (kind === "chapter")  await fetch(`/api/chapters/${id}`, { method: "DELETE" });
     if (kind === "page") {
       await fetch(`/api/pages/${id}`, { method: "DELETE" });
       if (activePage?.id === id) { setActivePage(null); setContent(""); }
@@ -192,7 +183,6 @@ export default function AdminEditorPage() {
     setContent(nv);
     setTimeout(() => { ta.focus(); ta.selectionStart = ta.selectionEnd = s + prefix.length; }, 0);
   }
-
   function insertAtCursor(text: string) {
     const ta = textareaRef.current; if (!ta) return;
     const s = ta.selectionStart, e = ta.selectionEnd;
@@ -203,21 +193,17 @@ export default function AdminEditorPage() {
 
   /* ─── Derived ─── */
   const currentPageObj = activePage
-    ? subjects.flatMap(s => s.chapters.flatMap(c => c.pages)).find(p => p.id === activePage.id)
+    ? subjects.flatMap(s => s.topics).find(p => p.id === activePage.id)
     : null;
   const isPublished = currentPageObj?.status === "published";
 
   /* ── Reference picker: full page tree filtered by search ── */
   const allPages = subjects.flatMap((subj) =>
-    subj.chapters.flatMap((chap) =>
-      chap.pages.map((pg) => ({
-        ...pg,
-        subjectSlug: subj.slug,
-        subjectName: subj.name,
-        chapterSlug: chap.slug,
-        chapterName: chap.name,
-      }))
-    )
+    subj.topics.map((pg) => ({
+      ...pg,
+      subjectSlug: subj.slug,
+      subjectName: subj.name,
+    }))
   );
   const filteredPages = refQuery
     ? allPages.filter((p) => p.title.toLowerCase().includes(refQuery.toLowerCase()))
@@ -234,7 +220,7 @@ export default function AdminEditorPage() {
             <IconBook size={18} color="var(--gold)" />
             <span>Notes Studio</span>
           </div>
-          <div className="sub">Subjects → Chapters → Pages</div>
+          <div className="sub">Subjects → Topics</div>
         </div>
 
         {/* Tree */}
@@ -247,8 +233,8 @@ export default function AdminEditorPage() {
                 onClick={() => setExpanded(p => ({ ...p, [subj.id]: !p[subj.id] }))}>
                 <span className="caret">{expanded[subj.id] ? "v" : ">"}</span>
                 <span className="name">{subj.name}</span>
-                <button className="tree-icon-btn" title="Add chapter"
-                  onClick={e => { e.stopPropagation(); openModal("add-chapter", { subjectId: subj.id }); }}>+</button>
+                <button className="tree-icon-btn" title="Add page"
+                  onClick={e => { e.stopPropagation(); openModal("add-page", { subjectId: subj.id }); }}>+</button>
                 <button className="tree-icon-btn" title="Rename"
                   onClick={e => { e.stopPropagation(); openModal("rename-subject", { id: subj.id, name: subj.name }); }}>✎</button>
                 <button className="tree-icon-btn" title="Delete"
@@ -257,41 +243,20 @@ export default function AdminEditorPage() {
 
               {expanded[subj.id] && (
                 <div className="tree-children">
-                  {subj.chapters.length === 0 && <div className="tree-empty">No chapters</div>}
-                  {subj.chapters.map(chap => (
-                    <div key={chap.id} className="tree-node">
-                      <div className="tree-row"
-                        onClick={() => setExpanded(p => ({ ...p, [chap.id]: !p[chap.id] }))}>
-                        <span className="caret">{expanded[chap.id] ? "v" : ">"}</span>
-                        <span className="name">{chap.name}</span>
-                        <button className="tree-icon-btn" title="Add page"
-                          onClick={e => { e.stopPropagation(); openModal("add-page", { chapterId: chap.id }); }}>+</button>
+                  {subj.topics.length === 0 && <div className="tree-empty">No pages</div>}
+                  {subj.topics.map(page => (
+                    <div key={page.id} className="tree-node">
+                      <div className={`tree-row ${activePage?.id === page.id ? "active" : ""}`}
+                        onClick={() => selectPage(page.id, page.title, subj.id, subj)}>
+                        <span className="caret" style={{ fontSize: "0.5rem", opacity: 0.7 }}>
+                          {page.status === "published" ? "●" : "○"}
+                        </span>
+                        <span className="name">{page.title}</span>
                         <button className="tree-icon-btn" title="Rename"
-                          onClick={e => { e.stopPropagation(); openModal("rename-chapter", { id: chap.id, name: chap.name }); }}>✎</button>
+                          onClick={e => { e.stopPropagation(); openModal("rename-page", { id: page.id, name: page.title }); }}>✎</button>
                         <button className="tree-icon-btn" title="Delete"
-                          onClick={e => { e.stopPropagation(); deleteNode("chapter", chap.id); }}>×</button>
+                          onClick={e => { e.stopPropagation(); deleteNode("page", page.id); }}>×</button>
                       </div>
-
-                      {expanded[chap.id] && (
-                        <div className="tree-children">
-                          {chap.pages.length === 0 && <div className="tree-empty">No pages</div>}
-                          {chap.pages.map(page => (
-                            <div key={page.id} className="tree-node">
-                              <div className={`tree-row ${activePage?.id === page.id ? "active" : ""}`}
-                                onClick={() => selectPage(page.id, page.title, chap.id, subj, chap)}>
-                                <span className="caret" style={{ fontSize: "0.5rem", opacity: 0.7 }}>
-                                  {page.status === "published" ? "●" : "○"}
-                                </span>
-                                <span className="name">{page.title}</span>
-                                <button className="tree-icon-btn" title="Rename"
-                                  onClick={e => { e.stopPropagation(); openModal("rename-page", { id: page.id, name: page.title }); }}>✎</button>
-                                <button className="tree-icon-btn" title="Delete"
-                                  onClick={e => { e.stopPropagation(); deleteNode("page", page.id); }}>×</button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   ))}
                 </div>
@@ -330,7 +295,7 @@ export default function AdminEditorPage() {
 
           <div className="crumb">
             {activePage
-              ? `${activePage.subjectSlug} / ${activePage.chapterSlug} / ${activePage.title}`
+              ? `${activePage.subjectSlug} / ${activePage.title}`
               : "No page selected"}
           </div>
 
@@ -422,7 +387,7 @@ export default function AdminEditorPage() {
             <button className="tbtn" onClick={() => insertLine("$$  $$")}>Block math</button>
             <button className="tbtn" onClick={() => wrapSel("[", "](https://)")}>Link</button>
             <button className="tbtn" onClick={() => setRefPicker(true)}>[[Ref]]</button>
-            
+
             {/* New Advanced Buttons */}
             <button className="tbtn" onClick={() => setImageModal({ url: "", caption: "", width: "100%" })} style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
               <IconImage size={13} /> Image
@@ -470,7 +435,7 @@ export default function AdminEditorPage() {
                 <code>![alt](url)</code> - image<br />
                 <code>$x^2$</code> - inline math<br />
                 <code>$$ \int_0^1 x\,dx $$</code> - block math<br />
-                <code>[[subject/chapter/page|Label]]</code> - internal link
+                <code>[[subject/topic|Label]]</code> - internal link
               </div>
             </div>
 
@@ -504,10 +469,8 @@ export default function AdminEditorPage() {
           <div className="modal-box" onClick={e => e.stopPropagation()}>
             <h2 style={{ margin: "0 0 18px", fontSize: "1.05rem", fontWeight: 700 }}>
               {modal.type === "add-subject"    && "New Subject"}
-              {modal.type === "add-chapter"    && "New Chapter"}
               {modal.type === "add-page"       && "New Page"}
               {modal.type === "rename-subject" && "Rename Subject"}
-              {modal.type === "rename-chapter" && "Rename Chapter"}
               {modal.type === "rename-page"    && "Rename Page"}
             </h2>
             <input
@@ -517,7 +480,7 @@ export default function AdminEditorPage() {
               value={modalInput}
               onChange={e => setModalInput(e.target.value)}
               onKeyDown={e => e.key === "Enter" && submitModal()}
-              placeholder={modal.type.includes("page") ? "Page title" : modal.type.includes("chapter") ? "Chapter name" : "Subject name"}
+              placeholder={modal.type.includes("page") ? "Page title" : "Subject name"}
               style={{ marginBottom: "18px" }}
             />
             <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
@@ -591,7 +554,7 @@ export default function AdminEditorPage() {
                   <button
                     key={p.id}
                     onClick={() => {
-                      insertAtCursor(`[[${p.subjectSlug}/${p.chapterSlug}/${p.slug}|${p.title}]]`);
+                      insertAtCursor(`[[${p.subjectSlug}/${p.slug}|${p.title}]]`);
                       setRefPicker(false);
                       setRefQuery("");
                     }}
@@ -603,7 +566,7 @@ export default function AdminEditorPage() {
                   >
                     <div style={{ fontWeight: 600 }}>{p.title}</div>
                     <div style={{ fontSize: "0.75rem", color: "var(--ink-soft)" }}>
-                      {p.subjectName} / {p.chapterName}
+                      {p.subjectName}
                     </div>
                   </button>
                 ))

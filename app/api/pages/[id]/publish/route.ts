@@ -29,13 +29,13 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const contentHtml = await renderMarkdown(latestRevision.contentMd);
   const refs = extractPageReferences(latestRevision.contentMd);
 
-  // Resolve target paths (subject/chapter/slug) -> page id for all pages.
+  // Resolve target paths (subject/slug) -> page id for all pages.
   const allPages = await prisma.page.findMany({
-    include: { chapter: { include: { subject: true } } },
+    include: { subject: true },
   });
   const pathToId = new Map<string, string>();
   for (const p of allPages) {
-    pathToId.set(`${p.chapter.subject.slug}/${p.chapter.slug}/${p.slug}`, p.id);
+    pathToId.set(`${p.subject.slug}/${p.slug}`, p.id);
   }
 
   const updated = await prisma.$transaction(async (tx) => {

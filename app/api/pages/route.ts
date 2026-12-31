@@ -3,31 +3,31 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/guards";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
-// POST /api/pages — create a new page in a chapter
+// POST /api/pages — create a new topic (page) in a subject
 export async function POST(req: NextRequest) {
   try {
     const session = await requireAdmin();
 
     const body = await req.json();
-    const { title, chapterId } = body;
-    if (!title?.trim() || !chapterId) {
-      return NextResponse.json({ error: "title and chapterId required" }, { status: 400 });
+    const { title, subjectId } = body;
+    if (!title?.trim() || !subjectId) {
+      return NextResponse.json({ error: "title and subjectId required" }, { status: 400 });
     }
 
     const existingSlugs = (
-      await prisma.page.findMany({ where: { chapterId }, select: { slug: true } })
+      await prisma.page.findMany({ where: { subjectId }, select: { slug: true } })
     ).map((p: { slug: string }) => p.slug);
 
     const slug = uniqueSlug(slugify(title), existingSlugs);
     const maxOrder = await prisma.page.aggregate({
-      where: { chapterId },
+      where: { subjectId },
       _max: { sortOrder: true },
     });
-    const sortOrder = (maxOrder._max.sortOrder ?? -1) + 1;
+    const sortOrder = (maxOrder._max?.sortOrder ?? -1) + 1;
     const initialMd = `# ${title.trim()}\n\nStart writing here...`;
 
     const page = await prisma.page.create({
-      data: { title: title.trim(), slug, chapterId, sortOrder, status: "draft" },
+      data: { title: title.trim(), slug, subjectId, sortOrder, status: "draft" },
     });
 
     const revision = await prisma.pageRevision.create({

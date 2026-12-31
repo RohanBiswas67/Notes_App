@@ -62,24 +62,12 @@ model Subject {
   sortOrder Int       @default(0)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
-  chapters  Chapter[]
-}
-
-model Chapter {
-  id        String  @id @default(cuid())
-  subjectId String
-  slug      String
-  name      String
-  sortOrder Int     @default(0)
-  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  pages     Page[]
-
-  @@unique([subjectId, slug])
+  topics    Page[]
 }
 
 model Page {
   id                String         @id @default(cuid())
-  chapterId         String
+  subjectId         String
   slug              String
   title             String
   status            String         @default("draft") // "draft" | "published"
@@ -88,13 +76,13 @@ model Page {
   publishedAt       DateTime?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
-  chapter           Chapter        @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  subject           Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   revisions         PageRevision[]
   tags              Tag[]
   outgoingRefs      PageReference[] @relation("SourcePageRefs")
   incomingRefs      PageReference[] @relation("TargetPageRefs")
 
-  @@unique([chapterId, slug])
+  @@unique([subjectId, slug])
 }
 
 model PageReference {

@@ -3,24 +3,19 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/guards";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
-// GET /api/subjects — list all subjects with chapters and pages
+// GET /api/subjects — list all subjects with topics (pages)
 export async function GET() {
   const subjects = await prisma.subject.findMany({
     orderBy: { sortOrder: "asc" },
     include: {
-      chapters: {
+      topics: {
         orderBy: { sortOrder: "asc" },
-        include: {
-          pages: {
-            orderBy: { sortOrder: "asc" },
-            select: {
-              id: true,
-              title: true,
-              slug: true,
-              status: true,
-              sortOrder: true,
-            },
-          },
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          status: true,
+          sortOrder: true,
         },
       },
     },
@@ -51,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   const subject = await prisma.subject.create({
     data: { name: name.trim(), slug, sortOrder },
-    include: { chapters: true },
+    include: { topics: true },
   });
 
   return NextResponse.json(subject, { status: 201 });

@@ -8,22 +8,17 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Notes Studio",
-  description: "Browse subjects, chapters, and published notes.",
+  description: "Browse subjects and published notes.",
 };
 
 async function getData() {
   const subjects = await prisma.subject.findMany({
     orderBy: { sortOrder: "asc" },
     include: {
-      chapters: {
+      topics: {
+        where: { status: "published" },
         orderBy: { sortOrder: "asc" },
-        include: {
-          pages: {
-            where: { status: "published" },
-            orderBy: { sortOrder: "asc" },
-            select: { id: true, title: true, slug: true, status: true, publishedAt: true, sortOrder: true },
-          },
-        },
+        select: { id: true, title: true, slug: true, status: true, publishedAt: true, sortOrder: true },
       },
     },
   });
@@ -32,7 +27,7 @@ async function getData() {
     where: { status: "published" },
     orderBy: { publishedAt: "desc" },
     take: 6,
-    include: { chapter: { include: { subject: true } } },
+    include: { subject: true },
   });
 
   return { subjects, recent };
@@ -40,7 +35,7 @@ async function getData() {
 
 export default async function HomePage() {
   const { subjects, recent } = await getData();
-  const totalPages = subjects.reduce((s: number, subj: any) => s + subj.chapters.reduce((cs: number, c: any) => cs + c.pages.length, 0), 0);
+  const totalPages = subjects.reduce((s: number, subj: any) => s + subj.topics.length, 0);
 
   return (
     <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
@@ -105,12 +100,12 @@ export default async function HomePage() {
                 {recent.map((page: any) => (
                   <Link
                     key={page.id}
-                    href={`/${page.chapter.subject.slug}/${page.chapter.slug}/${page.slug}`}
+                    href={`/${page.subject.slug}/${page.slug}`}
                     className="card"
                     style={{ textDecoration: "none" }}
                   >
                     <div style={{ fontSize: "0.65rem", fontWeight: 600, color: "var(--gold)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "8px" }}>
-                      {page.chapter.subject.name} / {page.chapter.name}
+                      {page.subject.name}
                     </div>
                     <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--ink)", lineHeight: 1.35 }}>
                       {page.title}
@@ -142,7 +137,7 @@ export default async function HomePage() {
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 {subjects.map((subj: any) => {
-                  const pageCount = subj.chapters.reduce((s: number, c: any) => s + c.pages.length, 0);
+                  const pageCount = subj.topics.length;
                   return (
                     <div key={subj.id} style={{
                       background: "var(--panel)",
@@ -157,10 +152,10 @@ export default async function HomePage() {
                         </span>
                       </div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
-                        {subj.chapters.map((chap: any) => chap.pages.map((page: any) => (
+                        {subj.topics.map((page: any) => (
                           <Link
                             key={page.id}
-                            href={`/${subj.slug}/${chap.slug}/${page.slug}`}
+                            href={`/${subj.slug}/${page.slug}`}
                             style={{
                               fontSize: "0.8rem", color: "var(--gold)", textDecoration: "none",
                               padding: "3px 10px", border: "1px solid var(--gold-soft)",
@@ -170,9 +165,9 @@ export default async function HomePage() {
                           >
                             {page.title}
                           </Link>
-                        )))}
+                        ))}
                         {pageCount === 0 && (
-                          <span style={{ fontSize: "0.78rem", color: "var(--ink-soft)" }}>No published pages yet</span>
+                          <span style={{ fontSize: "0.78rem", color: "var(--ink-soft)" }}>No pages yet</span>
                         )}
                       </div>
                     </div>
