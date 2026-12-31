@@ -13,11 +13,19 @@ export default function MarkdownPreview({ markdown, className = "" }: Props) {
 
   useEffect(() => {
     let isCurrent = true;
-    renderMarkdown(markdown).then((res) => {
-      if (isCurrent) setHtml(res);
-    });
+    const timer = setTimeout(() => {
+      renderMarkdown(markdown)
+        .then((res) => {
+          if (isCurrent) setHtml(res);
+        })
+        .catch((err) => {
+          console.error("Preview render error:", err);
+        });
+    }, 120);
+
     return () => {
       isCurrent = false;
+      clearTimeout(timer);
     };
   }, [markdown]);
 

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface Revision {
   id: string;
@@ -18,31 +19,55 @@ export default function RevisionHistoryPage() {
   const pageId = params.id as string;
 
   const [revisions, setRevisions] = useState<Revision[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState<string | null>(null);
+  const [preview, setPreview]     = useState<string | null>(null);
   const [restoring, setRestoring] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+
     fetch(`/api/pages/${pageId}/history`)
-      .then((r) => r.json())
-      .then((data) => { setRevisions(data); setLoading(false); })
-      .catch(() => setLoading(false));
+      .then(async (r) => {
+        if (!r.ok) {
+          throw new Error(r.status === 404 ? "Page not found." : "Failed to load revision history.");
+        }
+        const data = await r.json();
+        if (active) setRevisions(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load revision history.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [pageId]);
 
   async function restore(revisionId: string) {
     if (!confirm("Restore this revision? The current content will be replaced.")) return;
     setRestoring(revisionId);
-    const res = await fetch(`/api/pages/${pageId}/history`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ revisionId }),
-    });
-    setRestoring(null);
-    if (res.ok) {
-      alert("Revision restored! Head back to the editor.");
-      router.push("/admin/editor");
-    } else {
-      alert("Failed to restore revision.");
+    try {
+      const res = await fetch(`/api/pages/${pageId}/history`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revisionId }),
+      });
+      if (res.ok) {
+        alert("Revision restored! Head back to the editor.");
+        router.push("/admin/editor");
+      } else {
+        alert("Failed to restore revision.");
+      }
+    } catch {
+      alert("Network error while restoring revision.");
+    } finally {
+      setRestoring(null);
     }
   }
 
@@ -62,6 +87,7 @@ export default function RevisionHistoryPage() {
         <span style={{ flex: 1, fontWeight: 600, fontSize: "0.95rem", paddingLeft: "12px" }}>
           Revision History
         </span>
+        <ThemeToggle />
         <span className="badge badge-admin">Admin</span>
       </div>
 
@@ -73,78 +99,85 @@ export default function RevisionHistoryPage() {
 
         {loading && <p style={{ color: "var(--ink-soft)" }}>Loading...</p>}
 
-        {!loading && revisions.length === 0 && (
+        {!loading && error && (
+          <div style={{ textAlign: "center", padding: "24px", background: "var(--panel)", borderRadius: "10px", border: "1px solid var(--danger)", color: "var(--danger)" }}>
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && revisions.length === 0 && (
           <div style={{ textAlign: "center", padding: "40px", background: "var(--panel)", borderRadius: "10px", border: "1px solid var(--line)" }}>
             <p style={{ color: "var(--ink-soft)" }}>No revisions found.</p>
           </div>
         )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {revisions.map((rev, idx) => (
-            <div
-              key={rev.id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "14px",
-                padding: "16px 20px",
-                background: "var(--panel)",
-                border: "1px solid var(--line)",
-                borderRadius: "10px",
-                opacity: idx > 0 && rev.isAutosave ? 0.75 : 1,
-              }}
-            >
-              {/* Avatar */}
+          {revisions.map((rev, idx) => {
+            const email = rev.author?.email ?? "";
+            const initial = email ? email[0].toUpperCase() : "?";
+            return (
               <div
+                key={rev.id}
                 style={{
-                  width: "32px",
-                  height: "32px",
-                  borderRadius: "50%",
-                  background: idx === 0 ? "var(--gold)" : "var(--line)",
-                  flexShrink: 0,
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "0.78rem",
-                  fontWeight: 700,
-                  color: idx === 0 ? "#fff" : "var(--ink-soft)",
+                  gap: "14px",
+                  padding: "16px 20px",
+                  background: "var(--panel)",
+                  border: "1px solid var(--line)",
+                  borderRadius: "10px",
+                  opacity: idx > 0 && rev.isAutosave ? 0.75 : 1,
                 }}
               >
-                {rev.author.email[0].toUpperCase()}
-              </div>
-
-              {/* Meta */}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--ink)" }}>
-                  {idx === 0 ? "Current version" : rev.isAutosave ? "Autosave" : "Manual save"}
-                </div>
-                <div style={{ fontSize: "0.75rem", color: "var(--ink-soft)", marginTop: "2px" }}>
-                  {formatDate(rev.createdAt)} | {rev.author.email}
-                </div>
-              </div>
-
-              {/* Preview / Restore */}
-              <div style={{ display: "flex", gap: "8px" }}>
-                <button
-                  className="btn btn-outline btn-sm"
-                  onClick={() => setPreview(preview === rev.id ? null : rev.id)}
+                <div
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    background: idx === 0 ? "var(--gold)" : "var(--line)",
+                    flexShrink: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
+                    color: idx === 0 ? "#fff" : "var(--ink-soft)",
+                  }}
                 >
-                  {preview === rev.id ? "Close" : "Preview"}
-                </button>
-                {idx === 0 ? (
-                  <span className="badge badge-published">Current</span>
-                ) : (
+                  {initial}
+                </div>
+
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--ink)" }}>
+                    {idx === 0 ? "Current version" : rev.isAutosave ? "Autosave" : "Manual save"}
+                  </div>
+                  <div style={{ fontSize: "0.75rem", color: "var(--ink-soft)", marginTop: "2px" }}>
+                    {formatDate(rev.createdAt)} | {email || "Unknown"}
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: "8px" }}>
                   <button
-                    className="btn btn-primary btn-sm"
-                    disabled={restoring === rev.id}
-                    onClick={() => restore(rev.id)}
+                    className="btn btn-outline btn-sm"
+                    onClick={() => setPreview(preview === rev.id ? null : rev.id)}
                   >
-                    {restoring === rev.id ? "Restoring..." : "Restore"}
+                    {preview === rev.id ? "Close" : "Preview"}
                   </button>
-                )}
+                  {idx === 0 ? (
+                    <span className="badge badge-published">Current</span>
+                  ) : (
+                    <button
+                      className="btn btn-primary btn-sm"
+                      disabled={restoring === rev.id}
+                      onClick={() => restore(rev.id)}
+                    >
+                      {restoring === rev.id ? "Restoring..." : "Restore"}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Inline preview */}

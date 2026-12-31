@@ -1,12 +1,16 @@
-import { auth } from "@/lib/auth";
+import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
+import { authConfig } from "@/lib/auth.config";
+
+const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
-  const isLoggedIn = !!req.auth;
+  const isLoggedIn = !!req.auth?.user;
+  const isAdmin = req.auth?.user?.role === "admin";
   const isAdminRoute = req.nextUrl.pathname.startsWith("/admin");
   const isLoginPage = req.nextUrl.pathname === "/admin/login";
 
-  if (isAdminRoute && !isLoginPage && !isLoggedIn) {
+  if (isAdminRoute && !isLoginPage && (!isLoggedIn || !isAdmin)) {
     return NextResponse.redirect(new URL("/admin/login", req.nextUrl));
   }
 

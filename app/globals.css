@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -20,8 +19,8 @@
   --radius-lg: 10px;
   --shadow-card: 0 2px 12px rgba(0,0,0,0.06);
   --shadow-popup: 0 8px 32px rgba(0,0,0,0.14);
-  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-prose: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: var(--font-ui, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif);
+  --font-prose: var(--font-ui, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif);
 }
 
 /* ===== Dark Mode Theme Tokens ===== */
@@ -41,9 +40,23 @@
 [data-theme="dark"] .editor-pane,
 [data-theme="dark"] .editor-toolbar,
 [data-theme="dark"] .topbar,
+[data-theme="dark"] .settings-panel,
 [data-theme="dark"] .algorithm-box {
   background: #161c28 !important;
   color: #e6ebf5 !important;
+}
+
+[data-theme="dark"] .algorithm-caption {
+  background: #1c2434;
+  color: #e6ebf5;
+}
+
+[data-theme="dark"] .prose h3 {
+  color: #d6deee;
+}
+
+[data-theme="dark"] .prose a {
+  color: var(--gold);
 }
 
 [data-theme="dark"] .prose code,
@@ -52,18 +65,44 @@
   color: #e6ebf5 !important;
 }
 
-[data-theme="dark"] .tbtn {
+[data-theme="dark"] .tbtn,
+[data-theme="dark"] .btn-outline,
+[data-theme="dark"] .modal-input {
   background: #1c2434;
   color: #e6ebf5;
   border-color: #2b3548;
 }
-[data-theme="dark"] .tbtn:hover {
+[data-theme="dark"] .tbtn:hover,
+[data-theme="dark"] .btn-outline:hover {
   background: rgba(212, 175, 55, 0.18);
   border-color: #d4af37;
 }
 
+[data-theme="dark"] .badge-draft,
+[data-theme="dark"] .pill-muted {
+  background: #242c3d;
+  color: #b8c2d8;
+}
+
 [data-theme="dark"] .editor-textarea {
   color: #e6ebf5;
+}
+
+[data-theme="dark"] .save-pill.saved {
+  background: rgba(58, 122, 78, 0.18);
+  color: #8ad6a2;
+  border-color: rgba(58, 122, 78, 0.35);
+}
+
+[data-theme="dark"] .save-pill.error {
+  background: rgba(176, 69, 62, 0.18);
+  color: #f0958e;
+  border-color: rgba(176, 69, 62, 0.35);
+}
+
+.pill-muted {
+  background: #f0eee7;
+  color: var(--ink-soft);
 }
 
 /* ===== Reset ===== */

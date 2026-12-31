@@ -8,7 +8,7 @@ A modern, academic-grade Markdown note-taking and publishing platform built with
 
 - **Math & LaTeX Engine**: High-speed vector rendering for inline math (`$x^2$`), display equations (`$$\int_0^1 x\,dx$$`), and LaTeX formatting (`\textbf{}`, `\textit{}`, `\texttt{}`).
 - **Advanced Environments**: Built-in support for LaTeX lists (`\begin{itemize}`, `\begin{enumerate}`) and algorithm pseudocode blocks (`\begin{algorithm}`).
-- **Hierarchical Organization**: Three-tier structure (**Subject -> Chapter -> Page**) with instant sorting and sidebar navigation.
+- **Hierarchical Organization**: Two-tier structure (**Subject -> Topic / Page**) with instant sorting and sidebar navigation.
 - **Tagging & Search System**: Tag notes with `#tags` and search across titles, content, subjects, chapters, and tags.
 - **Dynamic Light & Dark Mode**: Seamless theme toggling with persistent user preferences and customizable design tokens.
 - **Role-Based Security**: Secure NextAuth v5 admin authentication with **12-round bcrypt** password hashing and route guards.
@@ -21,7 +21,7 @@ A modern, academic-grade Markdown note-taking and publishing platform built with
 
 - **Framework**: [Next.js 14](https://nextjs.org/) (App Router, Server Components & API Routes)
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **Database & ORM**: [Prisma ORM](https://www.prisma.io/) (SQLite for local dev, PostgreSQL for cloud)
+- **Database & ORM**: [Prisma ORM](https://www.prisma.io/) (PostgreSQL)
 - **Authentication**: [NextAuth.js v5](https://next-auth.js.org/) & `bcryptjs`
 - **Markdown & Math Pipeline**: `unified`, `remark-parse`, `remark-math`, `remark-gfm`, `rehype-katex`, `rehype-sanitize`, `rehype-raw`, `KaTeX`
 - **Styling**: Vanilla CSS with custom HSL design tokens & dark mode persistence
@@ -55,9 +55,10 @@ cp .env.example .env.local
 Configure your `.env.local`:
 
 ```env
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://user:password@localhost:5432/notes_studio?schema=public"
 AUTH_SECRET="your-32-byte-random-secret-key"
 NEXTAUTH_SECRET="your-32-byte-random-secret-key"
+AUTH_URL="http://localhost:3000"
 NEXTAUTH_URL="http://localhost:3000"
 ```
 

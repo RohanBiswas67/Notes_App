@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import ReaderSidebar from "@/components/ReaderSidebar";
@@ -6,6 +6,7 @@ import TableOfContents from "@/components/TableOfContents";
 import { IconBook, IconSearch, IconLock } from "@/components/Icons";
 import ThemeToggle from "@/components/ThemeToggle";
 import { renderMarkdown } from "@/lib/render";
+import { slugify } from "@/lib/slug";
 
 
 export const dynamic = "force-dynamic";
@@ -58,8 +59,10 @@ async function getData(subjectSlug: string, topicSlug: string) {
     },
     include: {
       sourcePage: {
-        select: { id: true, title: true, slug: true },
-        include: {
+        select: {
+          id: true,
+          title: true,
+          slug: true,
           subject: { select: { slug: true, name: true } },
         },
       },
@@ -84,8 +87,22 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function ReaderPage({ params }: Props) {
-  const data = await getData(params.subject, params.topic);
-  if (!data) notFound();
+  let data = await getData(params.subject, params.topic);
+  if (!data) {
+    const normalizedSubject = slugify(decodeURIComponent(params.subject));
+    const normalizedTopic = slugify(decodeURIComponent(params.topic));
+    if (
+      normalizedSubject &&
+      normalizedTopic &&
+      (normalizedSubject !== params.subject || normalizedTopic !== params.topic)
+    ) {
+      data = await getData(normalizedSubject, normalizedTopic);
+      if (data) {
+        redirect(`/${normalizedSubject}/${normalizedTopic}`);
+      }
+    }
+    notFound();
+  }
 
   const { page, prev, next, subjects, backlinks = [] } = data;
   const revision = page.revisions[0];
@@ -109,6 +126,7 @@ export default async function ReaderPage({ params }: Props) {
         </div>
         <ReaderSidebar
           subjects={subjects}
+          activePageId={page.id}
           activeSubjectSlug={page.subject.slug}
         />
         <div style={{ padding: "10px 12px 16px", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
@@ -150,7 +168,7 @@ export default async function ReaderPage({ params }: Props) {
                 {page.tags && page.tags.length > 0 && (
                   <div style={{ marginLeft: "auto", display: "flex", gap: "5px", flexWrap: "wrap" }}>
                     {page.tags.map((t: { id: string; name: string }) => (
-                      <Link key={t.id} href={`/search?q=${t.name}`} style={{ textDecoration: "none" }}>
+                      <Link key={t.id} href={`/search?q=${encodeURIComponent(t.name)}`} style={{ textDecoration: "none" }}>
                         <span className="badge" style={{ background: "var(--gold-soft)", color: "var(--gold)", border: "1px solid rgba(169,130,47,0.3)" }}>
                           #{t.name}
                         </span>

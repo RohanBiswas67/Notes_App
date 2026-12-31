@@ -3,50 +3,57 @@ import { prisma } from "@/lib/db";
 
 // GET /api/search?q=query
 export async function GET(req: NextRequest) {
-  const q = req.nextUrl.searchParams.get("q")?.trim();
-  if (!q) return NextResponse.json([]);
+  try {
+    const q = req.nextUrl.searchParams.get("q")?.trim();
+    if (!q) return NextResponse.json([]);
 
-  const cleanQ = q.replace(/^#/, "");
+    const cleanQ = q.replace(/^#+/, "").trim();
+    if (!cleanQ) return NextResponse.json([]);
+    const lowerQ = cleanQ.toLowerCase();
 
-  const results = await prisma.page.findMany({
-    where: {
-      status: "published",
-      OR: [
-        { title: { contains: cleanQ } },
-        {
-          revisions: {
-            some: { contentMd: { contains: cleanQ } },
-          },
-        },
-        {
-          tags: {
-            some: { name: { contains: cleanQ } },
-          },
-        },
-      ],
-    },
-    include: {
-      subject: true,
-      revisions: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: { contentMd: true },
+    const pages = await prisma.page.findMany({
+      where: {
+        status: "published",
       },
-      tags: true,
-    },
-    take: 20,
-  });
+      include: {
+        subject: { select: { name: true, slug: true } },
+        revisions: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { contentMd: true },
+        },
+        tags: { select: { name: true } },
+      },
+    });
 
-  const formatted = results.map((page: any) => ({
-    id: page.id,
-    title: page.title,
-    slug: page.slug,
-    subject: page.subject.name,
-    subjectSlug: page.subject.slug,
-    topicSlug: page.slug,
-    excerpt: page.revisions[0]?.contentMd?.slice(0, 200) ?? "",
-    tags: page.tags?.map((t: { name: string }) => t.name) ?? [],
-  }));
+    // Filter against the CURRENT revision only (so deleted text in old revisions doesn't match)
+    // and match case-insensitively across title, content, subject name, and tags.
+    const matched = pages
+      .filter((page) => {
+        const latestMd = page.revisions[0]?.contentMd ?? "";
+        return (
+          page.title.toLowerCase().includes(lowerQ) ||
+          page.subject.name.toLowerCase().includes(lowerQ) ||
+          latestMd.toLowerCase().includes(lowerQ) ||
+          page.tags.some((t) => t.name.toLowerCase().includes(lowerQ))
+        );
+      })
+      .slice(0, 20);
 
-  return NextResponse.json(formatted);
+    const formatted = matched.map((page) => ({
+      id: page.id,
+      title: page.title,
+      slug: page.slug,
+      subject: page.subject.name,
+      subjectSlug: page.subject.slug,
+      topicSlug: page.slug,
+      excerpt: page.revisions[0]?.contentMd?.slice(0, 200) ?? "",
+      tags: page.tags.map((t) => t.name),
+    }));
+
+    return NextResponse.json(formatted);
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ error: "Search failed" }, { status: 500 });
+  }
 }

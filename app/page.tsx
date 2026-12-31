@@ -147,7 +147,7 @@ export default async function HomePage() {
                     }}>
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
                         <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>{subj.name}</h3>
-                        <span style={{ fontSize: "0.72rem", color: "var(--ink-soft)", background: "#f0eee7", padding: "2px 10px", borderRadius: "999px" }}>
+                        <span className="pill-muted" style={{ fontSize: "0.72rem", padding: "2px 10px", borderRadius: "999px" }}>
                           {pageCount} page{pageCount !== 1 ? "s" : ""}
                         </span>
                       </div>

@@ -14,6 +14,7 @@ interface Props {
 
 export default function ReaderSidebar({
   subjects,
+  activePageId,
   activeSubjectSlug,
 }: Props) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
@@ -38,7 +39,12 @@ export default function ReaderSidebar({
             onClick={() => toggle(subj.id)}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === "Enter" && toggle(subj.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                toggle(subj.id);
+              }
+            }}
           >
             <span className="caret">{expanded[subj.id] ? "▾" : "▸"}</span>
             <span className="name">{subj.name}</span>
@@ -54,7 +60,7 @@ export default function ReaderSidebar({
                   <div key={page.id} className="tree-node">
                     <Link
                       href={`/${subj.slug}/${page.slug}`}
-                      className={`tree-row`}
+                      className={`tree-row ${activePageId === page.id ? "active" : ""}`}
                     >
                       <span className="caret" style={{ fontSize: "0.5rem" }}>●</span>
                       <span className="name">{page.title}</span>

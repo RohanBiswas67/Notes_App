@@ -8,11 +8,19 @@ type Params = { params: { id: string } };
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const session = await requireAdmin();
-    const body = await req.json();
-    const { contentMd } = body;
+    const body = await req.json().catch(() => null);
+    const contentMd = body?.contentMd;
 
     if (typeof contentMd !== "string") {
       return NextResponse.json({ error: "contentMd required" }, { status: 400 });
+    }
+
+    const exists = await prisma.page.findUnique({
+      where: { id: params.id },
+      select: { id: true },
+    });
+    if (!exists) {
+      return NextResponse.json({ error: "Page not found" }, { status: 404 });
     }
 
     const revision = await prisma.pageRevision.create({

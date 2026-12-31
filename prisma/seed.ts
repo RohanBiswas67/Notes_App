@@ -7,25 +7,30 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("Seeding database...");
 
-  // Clear leftover sample records from previously seeded databases so
-  // re-running the seed leaves a subject-agnostic app.
-  await prisma.subject.deleteMany({ where: { slug: "microeconomics" } });
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
 
-  // Admin user
-  const adminEmail = process.env.ADMIN_EMAIL || "admin@notes.local";
-  const adminPassword = process.env.ADMIN_PASSWORD || "changeme";
-  const hash = await bcrypt.hash(adminPassword, 12);
-  const admin = await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: { passwordHash: hash },
-    create: {
-      email: adminEmail,
-      passwordHash: hash,
-      role: "admin",
-    },
-  });
-  console.log(`Created Admin user: ${admin.email}`);
-  console.log(`   Login: ${adminEmail}`);
+  if (!adminEmail || !adminPassword) {
+    console.error("Error: Set ADMIN_EMAIL and ADMIN_PASSWORD in your environment before seeding.");
+    process.exit(1);
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
+  if (existing) {
+    console.log(`Admin user already exists: ${existing.email} (leaving password unchanged)`);
+    console.log("Use `npm run create-admin <email> <password>` to reset credentials.");
+  } else {
+    const hash = await bcrypt.hash(adminPassword, 12);
+    const admin = await prisma.user.create({
+      data: {
+        email: adminEmail,
+        passwordHash: hash,
+        role: "admin",
+      },
+    });
+    console.log(`Created Admin user: ${admin.email}`);
+  }
+
   console.log("\nSeed complete!");
 }
 

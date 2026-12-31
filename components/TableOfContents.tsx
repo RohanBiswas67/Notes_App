@@ -1,12 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-
 import { IconList, IconClose } from "@/components/Icons";
 
 interface Heading { id: string; text: string; level: number; }
 
 interface Props { contentSelector?: string; }
+
+function getReadableHeadingText(node: Element): string {
+  const clone = node.cloneNode(true) as Element;
+  // Remove hidden MathML duplicates so headings with math aren't repeated
+  clone.querySelectorAll(".katex-mathml").forEach((el) => el.remove());
+  return (clone.textContent ?? "").trim();
+}
 
 export default function TableOfContents({ contentSelector = ".prose" }: Props) {
   const [headings, setHeadings]   = useState<Heading[]>([]);
@@ -21,20 +27,28 @@ export default function TableOfContents({ contentSelector = ".prose" }: Props) {
 
     const nodes = el.querySelectorAll("h2, h3");
     const parsed: Heading[] = [];
+    const seenIds = new Map<string, number>();
 
     nodes.forEach((node, idx) => {
-      /* Ensure each heading has an id for anchor linking */
-      if (!node.id) {
-        const slug = node.textContent
-          ?.toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/(^-|-$)/g, "") ?? `heading-${idx}`;
-        node.id = slug;
+      const text = getReadableHeadingText(node);
+      let baseId = node.id;
+      if (!baseId) {
+        baseId =
+          text
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/(^-|-$)/g, "") || `heading-${idx}`;
       }
+
+      const count = seenIds.get(baseId) ?? 0;
+      seenIds.set(baseId, count + 1);
+      const uniqueId = count === 0 ? baseId : `${baseId}-${count + 1}`;
+      node.id = uniqueId;
+
       parsed.push({
-        id:    node.id,
-        text:  node.textContent ?? "",
-        level: parseInt(node.tagName[1]),
+        id: uniqueId,
+        text,
+        level: parseInt(node.tagName[1], 10),
       });
     });
 
@@ -49,17 +63,16 @@ export default function TableOfContents({ contentSelector = ".prose" }: Props) {
     if (observerRef.current) observerRef.current.disconnect();
 
     observerRef.current = new IntersectionObserver(
-      entries => {
-        /* Pick the topmost visible heading */
+      (entries) => {
         const visible = entries
-          .filter(e => e.isIntersecting)
+          .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible.length > 0) setActiveId(visible[0].target.id);
       },
       { rootMargin: "-10% 0px -80% 0px", threshold: 0 }
     );
 
-    headings.forEach(h => {
+    headings.forEach((h) => {
       const el = document.getElementById(h.id);
       if (el) observerRef.current!.observe(el);
     });
@@ -75,7 +88,7 @@ export default function TableOfContents({ contentSelector = ".prose" }: Props) {
       flexShrink: 0,
       transition: "width 0.22s ease",
       position: "sticky",
-      top: "52px",           /* below topbar */
+      top: "52px",
       height: "calc(100vh - 52px)",
       overflowY: "auto",
       overflowX: "hidden",
@@ -85,9 +98,8 @@ export default function TableOfContents({ contentSelector = ".prose" }: Props) {
       display: "flex",
       flexDirection: "column",
     }}>
-      {/* Toggle button */}
       <button
-        onClick={() => setCollapsed(v => !v)}
+        onClick={() => setCollapsed((v) => !v)}
         title={collapsed ? "Expand contents" : "Collapse contents"}
         style={{
           background: "none", border: "none", cursor: "pointer",
@@ -113,11 +125,11 @@ export default function TableOfContents({ contentSelector = ".prose" }: Props) {
 
       {!collapsed && (
         <ol style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
-          {headings.map(h => (
+          {headings.map((h) => (
             <li key={h.id}>
               <a
                 href={`#${h.id}`}
-                onClick={e => {
+                onClick={(e) => {
                   e.preventDefault();
                   document.getElementById(h.id)?.scrollIntoView({ behavior: "smooth" });
                   setActiveId(h.id);

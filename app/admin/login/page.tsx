@@ -17,22 +17,33 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setError("");
     setLoading(true);
-    const result = await signIn("credentials", { email, password, redirect: false });
-    setLoading(false);
-    if (result?.error) setError("Invalid email or password.");
-    else router.push("/admin/editor");
+    try {
+      const result = await signIn("credentials", { email, password, redirect: false });
+      if (result?.error) {
+        setError("Invalid email or password.");
+      } else {
+        router.push("/admin/editor");
+        router.refresh();
+      }
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <div style={{
       minHeight: "100vh",
-      background: "var(--ink)",
+      background: "#182030",
       display: "flex", alignItems: "center", justifyContent: "center",
       padding: "24px",
     }}>
       <div style={{
-        width: "100%", maxWidth: "320px",
-        background: "#fff",
+        width: "100%", maxWidth: "340px",
+        background: "var(--panel)",
+        color: "var(--ink)",
+        border: "1px solid var(--line)",
         borderRadius: "10px",
         padding: "30px 26px",
         boxShadow: "0 20px 60px rgba(0,0,0,0.35)",
@@ -54,7 +65,7 @@ export default function AdminLoginPage() {
               type="email"
               required
               value={email}
-              onChange={e => setEmail(e.target.value)}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@example.com"
               style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: "0.9rem", color: "var(--ink)", fontFamily: "inherit" }}
             />
@@ -67,7 +78,7 @@ export default function AdminLoginPage() {
               type="password"
               required
               value={password}
-              onChange={e => setPassword(e.target.value)}
+              onChange={(e) => setPassword(e.target.value)}
               placeholder="Password"
               style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: "0.9rem", color: "var(--ink)", fontFamily: "inherit" }}
             />
@@ -75,7 +86,7 @@ export default function AdminLoginPage() {
 
           {error && (
             <div style={{
-              background: "#fdf0ef", border: "1px solid #f0c0bd",
+              background: "rgba(176, 69, 62, 0.12)", border: "1px solid rgba(176, 69, 62, 0.35)",
               borderRadius: "6px", padding: "8px 12px",
               fontSize: "0.8rem", color: "var(--danger)", marginBottom: "14px",
             }}>{error}</div>
@@ -85,13 +96,14 @@ export default function AdminLoginPage() {
             id="login-submit"
             type="submit"
             disabled={loading}
+            className="btn btn-primary"
             style={{
               width: "100%", padding: "11px",
-              background: loading ? "#888" : "var(--ink)",
-              color: "#fff", border: "none",
-              borderRadius: "6px", fontSize: "0.9rem",
-              fontWeight: 600, cursor: loading ? "not-allowed" : "pointer",
-              fontFamily: "inherit", transition: "background 0.15s",
+              justifyContent: "center",
+              opacity: loading ? 0.7 : 1,
+              fontSize: "0.9rem",
+              fontWeight: 600,
+              cursor: loading ? "not-allowed" : "pointer",
             }}
           >
             {loading ? "Signing in..." : "Sign in"}
@@ -107,4 +119,3 @@ export default function AdminLoginPage() {
     </div>
   );
 }
-
